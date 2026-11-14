@@ -14,11 +14,10 @@ Hướng dẫn chạy đầy đủ **2 phần từ A–Z** theo đúng tiến tr
 | `esp32/esp32/diagram.json` | Sơ đồ mạch Wokwi (ESP32 + DHT22 chân `15` + LED chân `2`) |
 | `esp32/esp32/mosquitto.conf` | Cấu hình Mosquitto mở cổng TCP `1883` và WebSocket `9001` |
 | `esp32/esp32/wokwi.toml` | Trỏ Wokwi tới firmware build bởi PlatformIO (`.pio/build/esp32dev/firmware.bin`) |
-| `IOT/IOT/MiniBroker.java` | MQTT Broker tự viết bằng Java (TCP `1883`, QoS 0/1/2, Retained, Wildcard `+`/`#`, LWT, `--auth`) |
-| `IOT/IOT/Mqtt.java` | Bộ mã hóa/giải mã gói tin MQTT 3.1.1 và khớp wildcard |
-| `IOT/IOT/MqttClientLite.java` | MQTT Client viết bằng Java dùng chung cho `PublisherCli` và `SubscriberWeb` |
-| `IOT/IOT/PublisherCli.java` | Java CLI Client gửi ngưỡng nhiệt độ (`esp32/threshold/set`) |
-| `IOT/IOT/SubscriberWeb.java` | Java MQTT Subscriber + HTTP Server (`http://localhost:8080`) hiển thị biểu đồ, lịch sử và form đặt ngưỡng |
+| `IOT/IOT/pom.xml` | Cấu hình Maven tải thư viện **Eclipse Paho (`1.2.5`)** & **Moquette (`0.17`)** |
+| `IOT/IOT/MiniBroker.java` | MQTT Broker viết bằng Java dùng thư viện **Moquette** (`io.moquette.broker.Server`: TCP `1883`, WebSocket `9001`, QoS 0/1/2, Retain, LWT, Auth) |
+| `IOT/IOT/PublisherCli.java` | Java CLI Client dùng **Eclipse Paho (`MqttClient`)** gửi ngưỡng nhiệt độ (`esp32/threshold/set`) |
+| `IOT/IOT/SubscriberWeb.java` | Java MQTT Subscriber (**Eclipse Paho**) + HTTP Server (`http://localhost:8080`) hiển thị biểu đồ, lịch sử và form đặt ngưỡng |
 
 ---
 
@@ -30,11 +29,11 @@ Hướng dẫn chạy đầy đủ **2 phần từ A–Z** theo đúng tiến tr
    ```powershell
    Start-Process powershell -Verb RunAs -ArgumentList "-NoProfile -Command Stop-Service mosquitto; Set-Service mosquitto -StartupType Manual"
    ```
-4. **Biên dịch sẵn code Java & Firmware ESP32** (chỉ cần chạy lại nếu có sửa code):
+4. **Biên dịch sẵn code Java (Maven) & Firmware ESP32** (chỉ cần chạy lại nếu có sửa code):
    ```powershell
-   # Biên dịch Java
+   # Biên dịch Java + tải thư viện Eclipse Paho & Moquette vào lib/
    cd "c:\Users\Lenovo\Desktop\tong hop\ltm\IOT-FULL\IOT\IOT"
-   javac *.java
+   mvn compile
 
    # Build firmware ESP32
    cd "c:\Users\Lenovo\Desktop\tong hop\ltm\IOT-FULL\esp32\esp32"
@@ -78,10 +77,10 @@ mosquitto -c mosquitto.conf -v
 cd "c:\Users\Lenovo\Desktop\tong hop\ltm\IOT-FULL\IOT\IOT"
 
 # 1. Gửi ngưỡng bằng Java CLI Client (đặt ngưỡng 30 -> LED tắt)
-java PublisherCli 30
+java -cp "target/classes;lib/*" PublisherCli 30
 
 # 2. Chạy Web Monitor + MQTT Client
-java SubscriberWeb
+java -cp "target/classes;lib/*" SubscriberWeb
 ```
 Mở trình duyệt vào **`http://localhost:8080`**:
 - Xem nhiệt độ, độ ẩm, ngưỡng hiện tại, trạng thái LED thật, biểu đồ real-time và bảng lịch sử.
@@ -98,9 +97,9 @@ Mục tiêu: Chứng minh **Java Broker tự viết** thay thế hoàn toàn Mos
 2. Cũng tại **Terminal 1**, chạy `MiniBroker`:
    ```powershell
    cd "c:\Users\Lenovo\Desktop\tong hop\ltm\IOT-FULL\IOT\IOT"
-   java MiniBroker
+   java -cp "target/classes;lib/*" MiniBroker
    ```
-   *(Tùy chọn nếu muốn test xác thực username/password: `java MiniBroker 1883 --auth user1:123456`)*
+   *(Tùy chọn nếu muốn test xác thực username/password: `java -cp "target/classes;lib/*" MiniBroker 1883 --auth user1:123456`)*
 
 ### Bước 2.2 — Kiểm tra toàn bộ hệ thống chạy qua `MiniBroker`
 - **Wokwi ESP32:** Tự reconnect sau ~5 giây và tiếp tục `PUBLISH` lên `MiniBroker`.

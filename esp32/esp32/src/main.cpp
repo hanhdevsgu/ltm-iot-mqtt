@@ -16,7 +16,7 @@ const char* password = "";
 
 // ================== MQTT BROKER (JAVA MiniBroker) ==================
 // >>> SUA 2 DONG NAY theo ngrok (hoac "host.wokwi.internal", 1883 neu dung Wokwi Private Gateway)
-const char* mqtt_server = "host.wokwi.internal";
+const char* mqtt_server = "26.137.208.58";
 const uint16_t mqtt_port = 1883;
 
 // Topic PUB: ESP32 gui du lieu

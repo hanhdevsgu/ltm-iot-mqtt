@@ -1,8 +1,10 @@
 # PlatformIO build & cache
 **/.pio/
 
-# Java compiled classes
+# Java compiled classes & Maven build/libs
 *.class
+**/target/
+IOT/IOT/lib/
 
 # OS / IDE temp files
 .DS_Store

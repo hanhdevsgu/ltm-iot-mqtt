@@ -1,4 +1,6 @@
 import com.sun.net.httpserver.HttpServer;
+import org.eclipse.paho.client.mqttv3.*;
+import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
 import java.io.*;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -8,10 +10,9 @@ import java.util.*;
 import java.util.regex.*;
 
 /**
- * Client SUB + Web server.
- * Nhan du lieu tu esp32/dht22/data, ghi thoi gian nhan, hien thi tren web http://localhost:8080
- * Tren web co o nhap de dat nguong -> publish len esp32/threshold/set
- *   java SubscriberWeb [brokerHost] [brokerPort] [webPort]
+ * Client SUB (Eclipse Paho) + Web server.
+ * Nhan du lieu tu esp32/dht22/data & sensor/data, hien thi tren http://localhost:8080
+ *   java -cp ".;lib/*" SubscriberWeb [brokerHost] [brokerPort] [webPort]
  */
 public class SubscriberWeb {
     static final String TOPIC_DATA = "esp32/dht22/data";
@@ -23,7 +24,7 @@ public class SubscriberWeb {
 
     static final LinkedList<Rec> records = new LinkedList<>();
     static long counter = 0;
-    static MqttClientLite mqtt;
+    static MqttClient mqtt;
 
     static Double find(String json, String... keys) {
         for (String key : keys) {
@@ -76,11 +77,32 @@ public class SubscriberWeb {
         String host = args.length > 0 ? args[0] : "localhost";
         int port = args.length > 1 ? Integer.parseInt(args[1]) : 1883;
         int webPort = args.length > 2 ? Integer.parseInt(args[2]) : 8080;
+        String brokerUrl = "tcp://" + host + ":" + port;
 
-        mqtt = new MqttClientLite(host, port, "java-sub-web-" + (System.nanoTime() % 10000), SubscriberWeb::add);
-        mqtt.subscribe(TOPIC_DATA);
-        mqtt.subscribe(TOPIC_SENSOR);
-        System.out.println("Da SUB " + TOPIC_DATA + " & " + TOPIC_SENSOR + " tai " + host + ":" + port);
+        mqtt = new MqttClient(brokerUrl, "java-sub-web-" + (System.nanoTime() % 10000), new MemoryPersistence());
+        MqttConnectOptions opts = new MqttConnectOptions();
+        opts.setAutomaticReconnect(true);
+        opts.setCleanSession(true);
+
+        mqtt.setCallback(new MqttCallbackExtended() {
+            @Override public void connectComplete(boolean reconnect, String serverURI) {
+                try {
+                    mqtt.subscribe(new String[]{TOPIC_DATA, TOPIC_SENSOR}, new int[]{0, 0});
+                    System.out.println((reconnect ? "Da ket noi lai " : "Da SUB ") + TOPIC_DATA + " & " + TOPIC_SENSOR + " tai " + serverURI);
+                } catch (MqttException e) {
+                    System.err.println("Loi subscribe: " + e.getMessage());
+                }
+            }
+            @Override public void connectionLost(Throwable cause) {
+                System.err.println("Mat ket noi broker: " + (cause != null ? cause.getMessage() : "unknown"));
+            }
+            @Override public void messageArrived(String topic, MqttMessage message) {
+                add(topic, message.getPayload());
+            }
+            @Override public void deliveryComplete(IMqttDeliveryToken token) {}
+        });
+
+        mqtt.connect(opts);
 
         HttpServer http = HttpServer.create(new InetSocketAddress(webPort), 0);
         http.createContext("/", ex -> {
@@ -102,16 +124,10 @@ public class SubscriberWeb {
                 String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8).trim();
                 double v = Double.parseDouble(body);
                 if (v <= -40 || v >= 80) throw new NumberFormatException();
-                try {
-                    mqtt.publish(TOPIC_THRESHOLD, String.valueOf(v), true);
-                } catch (IOException io) {
-                    // Thu ket noi lai 1 lan neu broker vua khoi dong lai
-                    try { mqtt.close(); } catch (Exception ignored) {}
-                    mqtt = new MqttClientLite(host, port, "java-sub-web-" + (System.nanoTime() % 10000), SubscriberWeb::add);
-                    mqtt.subscribe(TOPIC_DATA);
-                    mqtt.subscribe(TOPIC_SENSOR);
-                    mqtt.publish(TOPIC_THRESHOLD, String.valueOf(v), true);
-                }
+                MqttMessage m = new MqttMessage(String.valueOf(v).getBytes(StandardCharsets.UTF_8));
+                m.setQos(1);
+                m.setRetained(true);
+                mqtt.publish(TOPIC_THRESHOLD, m);
                 System.out.println("Da PUB nguong " + v + " -> " + TOPIC_THRESHOLD);
             } catch (NumberFormatException e) {
                 code = 400;
