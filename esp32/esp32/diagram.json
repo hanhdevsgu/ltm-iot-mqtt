@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "author": "Tính Trần Văn",
+  "editor": "wokwi",
+  "parts": [
+    { "type": "board-esp32-devkit-c-v4", "id": "esp", "top": 0, "left": -4.76, "attrs": {} },
+    { "type": "wokwi-dht22", "id": "dht1", "top": -114.9, "left": -149.4, "attrs": {} },
+    { "type": "wokwi-led", "id": "led1", "top": 82.8, "left": 195.8, "attrs": { "color": "red" } },
+    {
+      "type": "wokwi-resistor",
+      "id": "r1",
+      "top": 128.75,
+      "left": 124.8,
+      "attrs": { "value": "1000" }
+    }
+  ],
+  "connections": [
+    [ "esp:TX", "$serialMonitor:RX", "", [] ],
+    [ "esp:RX", "$serialMonitor:TX", "", [] ],
+    [ "esp:3V3", "dht1:VCC", "red", [ "v-9.6", "h-134.25" ] ],
+    [ "dht1:GND", "esp:GND.1", "black", [ "v153.6", "h105.6" ] ],
+    [ "dht1:SDA", "esp:15", "green", [ "v172.8", "h220.9" ] ],
+    [ "esp:2", "r1:1", "green", [ "h0" ] ],
+    [ "r1:2", "led1:A", "green", [ "v19.2", "h37.2" ] ],
+    [ "esp:GND.3", "led1:C", "black", [ "h96", "v38.4" ] ]
+  ],
+  "dependencies": {}
+}
