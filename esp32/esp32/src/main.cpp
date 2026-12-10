@@ -16,7 +16,8 @@ const char* password = "";
 
 // ================== MQTT BROKER (JAVA MiniBroker) ==================
 // >>> SUA 2 DONG NAY theo ngrok (hoac "host.wokwi.internal", 1883 neu dung Wokwi Private Gateway)
-const char* mqtt_server = "26.137.208.58";
+const char* mqtt_server = "host.wokwi.internal";
+// const char* mqtt_server = "26.137.208.58";
 const uint16_t mqtt_port = 1883;
 
 // Topic PUB: ESP32 gui du lieu
@@ -34,6 +35,7 @@ float temperatureThreshold = 30.0;
 // Thoi gian gui du lieu
 unsigned long lastPublish = 0;
 const unsigned long publishInterval = 2000;
+bool forcePublish = false;
 
 // Thu ket noi lai MQTT (khong chan chuong trinh)
 unsigned long lastReconnectTry = 0;
@@ -61,8 +63,8 @@ void setupWiFi() {
 bool parseStrictFloat(const String& raw, float& out) {
     String s = raw;
     s.trim();
-    if (s.length() == 0) return false;
     bool hasDigit = false, hasDot = false;
+    if (s.length() == 0) return false;
     for (unsigned int i = 0; i < s.length(); i++) {
         char c = s[i];
         if (i == 0 && (c == '-' || c == '+')) continue;
@@ -93,6 +95,7 @@ void mqttCallback(char* topic, byte* payload, unsigned int length) {
 
         if (parseStrictFloat(message, newThreshold) && newThreshold > -40 && newThreshold < 80) {
             temperatureThreshold = newThreshold;
+            forcePublish = true;  // Cap nhat LED & PUB ngay lap tuc khong can cho du 2s
 
             Serial.print("Da cap nhat nguong nhiet do: ");
             Serial.println(temperatureThreshold);
@@ -179,7 +182,8 @@ void loop() {
 
     unsigned long now = millis();
 
-    if (now - lastPublish >= publishInterval) {
+    if (forcePublish || now - lastPublish >= publishInterval) {
+        forcePublish = false;
         lastPublish = now;
 
         float temperature = dht.readTemperature();

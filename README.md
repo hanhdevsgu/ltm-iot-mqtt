@@ -14,8 +14,11 @@ Hướng dẫn chạy đầy đủ **2 phần từ A–Z** theo đúng tiến tr
 | `esp32/esp32/diagram.json` | Sơ đồ mạch Wokwi (ESP32 + DHT22 chân `15` + LED chân `2`) |
 | `esp32/esp32/mosquitto.conf` | Cấu hình Mosquitto mở cổng TCP `1883` và WebSocket `9001` |
 | `esp32/esp32/wokwi.toml` | Trỏ Wokwi tới firmware build bởi PlatformIO (`.pio/build/esp32dev/firmware.bin`) |
-| `IOT/IOT/pom.xml` | Cấu hình Maven tải thư viện **Eclipse Paho (`1.2.5`)** & **Moquette (`0.17`)** |
-| `IOT/IOT/MiniBroker.java` | MQTT Broker viết bằng Java dùng thư viện **Moquette** (`io.moquette.broker.Server`: TCP `1883`, WebSocket `9001`, QoS 0/1/2, Retain, LWT, Auth) |
+| `IOT/IOT/pom.xml` | Cấu hình Maven tải thư viện **Eclipse Paho (`1.2.5`)**, **Moquette (`0.17`)** & **MySQL Connector/J (`9.1.0`)** |
+| `IOT/IOT/MiniBroker.java` | MQTT Broker viết bằng Java dùng **Moquette** (TCP `1883`, WebSocket `9001`, QoS 0/1/2, Retain, LWT, Auth) tích hợp lưu trữ **MySQL** và khôi phục Retained Message |
+| `IOT/IOT/MqttDatabase.java` | Tầng truy cập **MySQL (XAMPP)** dùng **HikariCP Connection Pool** & JDBC Transaction (5 bảng + 2 View thống kê) |
+| `IOT/IOT/schema.sql` | Lược đồ cơ sở dữ liệu MySQL `iot_mqtt` (`devices`, `telemetry_readings`, `threshold_history`, `mqtt_raw_logs`, `retained_messages` + 2 View) |
+| `IOT/IOT/db.properties.example` | Mẫu cấu hình kết nối MySQL (`localhost:3306/iot_mqtt`, mặc định user `root` cho XAMPP) |
 | `IOT/IOT/PublisherCli.java` | Java CLI Client dùng **Eclipse Paho (`MqttClient`)** gửi ngưỡng nhiệt độ (`esp32/threshold/set`) |
 | `IOT/IOT/SubscriberWeb.java` | Java MQTT Subscriber (**Eclipse Paho**) + HTTP Server (`http://localhost:8080`) hiển thị biểu đồ, lịch sử và form đặt ngưỡng |
 
@@ -116,4 +119,15 @@ Mục tiêu: Chứng minh **Java Broker tự viết** thay thế hoàn toàn Mos
 | `mosquitto` / `mosquitto_sub` báo `CommandNotFoundException` | Terminal mở trước khi cài đặt | Mở tab PowerShell mới (đã cấu hình tự nạp `PATH` trong `$PROFILE`) |
 | Wokwi báo `DNS THAT BAI` với `host.wokwi.internal` | Chưa bật Wokwi Private Gateway hoặc dùng Wokwi Web | Chạy Wokwi trong IDE có Private Gateway, hoặc đổi `mqtt_server` trong `main.cpp` sang host `ngrok tcp 1883` rồi chạy `pio run` |
 | Sửa `main.cpp` nhưng Wokwi vẫn chạy code cũ | Chưa build lại firmware | Chạy `pio run` trong `esp32/esp32` rồi restart mô phỏng Wokwi |
+| `MiniBroker` báo `Khong ket noi duoc MySQL tai localhost:3306/iot_mqtt` | Chưa bật MySQL trong XAMPP hoặc sai thông tin đăng nhập | Mở **XAMPP Control Panel** bấm **Start** tại dòng **MySQL**, hoặc cấu hình thông tin vào `IOT/IOT/db.properties` |
 
+---
+
+## 4. Lưu trữ MySQL (XAMPP) & Truy vấn Báo cáo (`MiniBroker --report`)
+
+1. Bật **MySQL** trong **XAMPP Control Panel** (cổng mặc định `3306`, tài khoản `root`, mật khẩu rỗng). Khi `MiniBroker` khởi động, lớp `MqttDatabase` sẽ tự động tạo database `iot_mqtt`, 5 bảng chuẩn hóa (`devices`, `telemetry_readings`, `threshold_history`, `mqtt_raw_logs`, `retained_messages`), 2 View báo cáo (`v_latest_device_status`, `v_hourly_sensor_report`) và tự động khôi phục các bản tin Retained gần nhất lên Broker.
+2. Xem nhanh báo cáo thống kê dữ liệu cảm biến và lịch sử đổi ngưỡng trực tiếp từ MySQL:
+   ```powershell
+   cd "IOT/IOT"
+   java -cp "target/classes;lib/*" MiniBroker --report
+   ```

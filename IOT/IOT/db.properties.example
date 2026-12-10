@@ -1,0 +1,6 @@
+# Copy file nay thanh db.properties (cung thu muc IOT/IOT) neu muon luu cau hinh MySQL cuc bo
+db.host=localhost
+db.port=3306
+db.name=iot_mqtt
+db.user=root
+db.password=

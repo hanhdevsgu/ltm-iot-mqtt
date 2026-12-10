@@ -10,3 +10,7 @@ IOT/IOT/lib/
 .DS_Store
 Thumbs.db
 *.log
+
+# Local database credentials
+db.properties
+IOT/IOT/db.properties

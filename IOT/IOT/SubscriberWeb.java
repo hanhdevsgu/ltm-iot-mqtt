@@ -237,6 +237,11 @@ async function setTh(){
   const v = document.getElementById('thIn').value;
   const res = await fetch('/api/threshold',{method:'POST',body:v});
   document.getElementById('status').textContent = res.ok ? ' Đã gửi ngưỡng ' + v : ' ' + await res.text();
+  if(res.ok){
+    const sc = document.querySelector('.scroll');
+    if(sc) sc.scrollTop = 0;
+    setTimeout(load, 250);
+  }
 }
 load(); setInterval(load, 1000);
 </script>
